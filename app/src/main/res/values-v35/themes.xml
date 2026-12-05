@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sefifa" parent="android:Theme.Material.Light.DarkActionBar">
+        <item name="android:colorPrimary">#0B5E7E</item>
+        <item name="android:colorPrimaryDark">#08465E</item>
+        <item name="android:colorAccent">#0B8A6E</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

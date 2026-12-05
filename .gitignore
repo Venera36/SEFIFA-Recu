@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+
+# Ne jamais publier la clé de signature
+*.jks
+*.keystore
+keystore.properties

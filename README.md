@@ -1,0 +1,46 @@
+# SEFIFA Reçu
+
+Application Android (en français) de reçus pour **SEFIFA – Sêhomi Fish Farm**.
+
+## Fonctions
+
+- Saisie du **nom du client**, de l'**article** (Tilapia par défaut, Crevettes, Poisson-chat), du **prix par kg** et de la **quantité en kg**.
+- Calcul automatique du **total** en CFA.
+- Prix par défaut : Tilapia 2.500 CFA/kg ; Crevettes et Poisson-chat 0 CFA/kg. Le prix saisi est mémorisé pour chaque article.
+- Chaque reçu validé est **enregistré automatiquement** (historique) et copié dans la Galerie (Images › SEFIFA Reçus).
+- Reçu avec **SEFIFA** en gros, *Sêhomi Fish Farm* en dessous, et un **QR code** en bas.
+- Partage du reçu en **JPEG** (WhatsApp, e-mail, Bluetooth…).
+- **Rapport du jour en PDF** : liste des reçus, totaux par article, total de la journée.
+- **Rapport mensuel en PDF** : totaux par article, **comparaison avec le mois précédent**, graphique des 6 derniers mois, détail par jour.
+- Annulation d'un reçu par appui long dans l'historique.
+
+Android 7.0 ou plus récent. Aucune connexion Internet nécessaire.
+
+## Obtenir l'APK signé (GitHub Actions)
+
+1. Dans le dépôt GitHub : **Settings › Secrets and variables › Actions › New repository secret**, ajoutez :
+   - `KEYSTORE_BASE64` – contenu du fichier `KEYSTORE_BASE64.txt`
+   - `KEYSTORE_PASSWORD` – mot de passe du keystore
+   - `KEY_ALIAS` – `sefifa`
+   - `KEY_PASSWORD` – mot de passe de la clé (identique)
+2. Envoyez le code sur la branche `main`. Le workflow **Construire l'APK signé** se lance tout seul.
+3. L'APK signé apparaît dans **Releases** (`SEFIFA-Recu-v1.0.N.apk`) et dans l'onglet **Actions**.
+
+Chaque construction augmente automatiquement le numéro de version : la nouvelle APK s'installe par-dessus l'ancienne sans perdre les reçus, **à condition d'utiliser toujours la même clé de signature**. Gardez le fichier `.jks` et son mot de passe en lieu sûr (hors du dépôt).
+
+## Construire sur un PC (facultatif)
+
+Android Studio, ou en ligne de commande avec un fichier `keystore.properties` à la racine (non publié) :
+
+```
+storeFile=sefifa-release.jks
+storePassword=...
+keyAlias=sefifa
+keyPassword=...
+```
+
+puis `./gradlew assembleRelease`.
+
+## Modifier les articles ou les prix par défaut
+
+Fichier `app/src/main/java/com/sefifa/recu/Products.java`.

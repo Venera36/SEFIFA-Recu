@@ -1,0 +1,147 @@
+package com.sefifa.recu;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Base de données locale des reçus. */
+public class Db extends SQLiteOpenHelper {
+    private static Db instance;
+
+    public static synchronized Db get(Context c) {
+        if (instance == null) instance = new Db(c.getApplicationContext());
+        return instance;
+    }
+
+    private Db(Context c) {
+        super(c, "sefifa.db", null, 1);
+    }
+
+    @Override
+    public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE receipts ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "number TEXT NOT NULL,"
+                + "day TEXT NOT NULL,"
+                + "seq INTEGER NOT NULL,"
+                + "ts INTEGER NOT NULL,"
+                + "client TEXT NOT NULL,"
+                + "product TEXT NOT NULL,"
+                + "price INTEGER NOT NULL,"
+                + "qty REAL NOT NULL,"
+                + "total INTEGER NOT NULL)");
+        db.execSQL("CREATE INDEX idx_receipts_day ON receipts(day)");
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
+        // Première version : rien à migrer.
+    }
+
+    /** Crée et enregistre un nouveau reçu. */
+    public synchronized Receipt insert(String client, String product, long price, double qty) {
+        SQLiteDatabase db = getWritableDatabase();
+        Receipt r = new Receipt();
+        r.ts = System.currentTimeMillis();
+        r.day = Fmt.dayKey(r.ts);
+        r.client = client;
+        r.product = product;
+        r.price = price;
+        r.qty = Math.round(qty * 1000.0) / 1000.0;
+        r.total = Math.round(r.qty * price);
+
+        db.beginTransaction();
+        try {
+            int seq = 1;
+            try (Cursor c = db.rawQuery("SELECT MAX(seq) FROM receipts WHERE day = ?", new String[]{r.day})) {
+                if (c.moveToFirst() && !c.isNull(0)) seq = c.getInt(0) + 1;
+            }
+            r.seq = seq;
+            r.number = r.day.replace("-", "") + "-" + String.format(Locale.ROOT, "%03d", seq);
+
+            ContentValues v = new ContentValues();
+            v.put("number", r.number);
+            v.put("day", r.day);
+            v.put("seq", r.seq);
+            v.put("ts", r.ts);
+            v.put("client", r.client);
+            v.put("product", r.product);
+            v.put("price", r.price);
+            v.put("qty", r.qty);
+            v.put("total", r.total);
+            r.id = db.insertOrThrow("receipts", null, v);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return r;
+    }
+
+    public Receipt byId(long id) {
+        List<Receipt> l = query("id = ?", new String[]{String.valueOf(id)}, "id");
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    public List<Receipt> forDay(String day) {
+        return query("day = ?", new String[]{day}, "ts ASC, id ASC");
+    }
+
+    public List<Receipt> forMonth(String ym) {
+        return query("day LIKE ?", new String[]{ym + "-%"}, "ts ASC, id ASC");
+    }
+
+    public List<Receipt> all() {
+        return query(null, null, "ts DESC, id DESC");
+    }
+
+    public void delete(long id) {
+        getWritableDatabase().delete("receipts", "id = ?", new String[]{String.valueOf(id)});
+    }
+
+    /** Mois ayant des reçus, du plus récent au plus ancien ("yyyy-MM"). */
+    public List<String> months() {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT substr(day, 1, 7) AS m FROM receipts ORDER BY m DESC", null)) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
+    /** Résumé : [nombre de reçus, total kg, total CFA] pour les jours correspondant au motif LIKE. */
+    public double[] summary(String dayLike) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COUNT(*), COALESCE(SUM(qty), 0), COALESCE(SUM(total), 0) FROM receipts WHERE day LIKE ?",
+                new String[]{dayLike})) {
+            if (c.moveToFirst()) return new double[]{c.getLong(0), c.getDouble(1), c.getLong(2)};
+        }
+        return new double[]{0, 0, 0};
+    }
+
+    private List<Receipt> query(String where, String[] args, String order) {
+        List<Receipt> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().query("receipts", null, where, args, null, null, order)) {
+            while (c.moveToNext()) {
+                Receipt r = new Receipt();
+                r.id = c.getLong(c.getColumnIndexOrThrow("id"));
+                r.number = c.getString(c.getColumnIndexOrThrow("number"));
+                r.day = c.getString(c.getColumnIndexOrThrow("day"));
+                r.seq = c.getInt(c.getColumnIndexOrThrow("seq"));
+                r.ts = c.getLong(c.getColumnIndexOrThrow("ts"));
+                r.client = c.getString(c.getColumnIndexOrThrow("client"));
+                r.product = c.getString(c.getColumnIndexOrThrow("product"));
+                r.price = c.getLong(c.getColumnIndexOrThrow("price"));
+                r.qty = c.getDouble(c.getColumnIndexOrThrow("qty"));
+                r.total = c.getLong(c.getColumnIndexOrThrow("total"));
+                out.add(r);
+            }
+        }
+        return out;
+    }
+}
