@@ -14,7 +14,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -52,8 +51,7 @@ public class HistoryActivity extends Activity {
         monthly.setOnClickListener(v -> pickMonth());
         top.addView(monthly, Ui.fullWidth(this, 10));
 
-        TextView hint = Ui.text(this, "Touchez un reçu pour l'ouvrir. Touchez une date pour partager le PDF du jour. "
-                + "Appui long sur un reçu pour l'annuler.", 13, false, Ui.GREY);
+        TextView hint = Ui.text(this, "Touchez un reçu pour l'ouvrir. Touchez une date pour partager le PDF du jour.", 13, false, Ui.GREY);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
         top.addView(hint);
         root.addView(top);
@@ -76,11 +74,6 @@ public class HistoryActivity extends Activity {
             } else {
                 shareDay((String) o);
             }
-        });
-        list.setOnItemLongClickListener((p, v, pos, id) -> {
-            Object o = items.get(pos);
-            if (o instanceof Receipt) confirmDelete((Receipt) o);
-            return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -156,22 +149,6 @@ public class HistoryActivity extends Activity {
     private void shareMonth(String ym) {
         Ui.async(this, () -> PdfReports.monthly(this, ym), f ->
                 Files.share(this, f, "application/pdf", "Rapport mensuel SEFIFA – " + Fmt.monthName(ym)));
-    }
-
-    private void confirmDelete(Receipt r) {
-        new AlertDialog.Builder(this)
-                .setTitle("Annuler ce reçu ?")
-                .setMessage("Reçu N° " + r.number + "\n" + r.client + " – " + Fmt.money(r.total)
-                        + "\n\nIl sera supprimé de l'historique et des rapports.")
-                .setNegativeButton("Non", null)
-                .setPositiveButton("Supprimer", (d, w) -> Ui.async(this, () -> {
-                    Db.get(this).delete(r.id);
-                    return true;
-                }, ok -> {
-                    Toast.makeText(this, "Reçu supprimé", Toast.LENGTH_SHORT).show();
-                    load();
-                }))
-                .show();
     }
 
     private class Adapter extends BaseAdapter {
