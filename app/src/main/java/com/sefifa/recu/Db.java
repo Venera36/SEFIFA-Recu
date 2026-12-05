@@ -88,6 +88,11 @@ public class Db extends SQLiteOpenHelper {
         return l.isEmpty() ? null : l.get(0);
     }
 
+    public Receipt byNumber(String number) {
+        List<Receipt> l = query("number = ?", new String[]{number}, "id");
+        return l.isEmpty() ? null : l.get(0);
+    }
+
     public List<Receipt> forDay(String day) {
         return query("day = ?", new String[]{day}, "ts ASC, id ASC");
     }

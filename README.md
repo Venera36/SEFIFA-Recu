@@ -12,7 +12,8 @@ Application Android (en français) de reçus pour **SEFIFA – Sêhomi Fish Farm
 - Partage du reçu en **JPEG** (WhatsApp, e-mail, Bluetooth…).
 - **Rapport du jour en PDF** : liste des reçus, totaux par article, total de la journée.
 - **Rapport mensuel en PDF** : totaux par article, **comparaison avec le mois précédent**, graphique des 6 derniers mois, détail par jour.
-- Suppression d'un reçu protégée : ouvrir le reçu › menu ⋮ › « Supprimer ce reçu… » › taper SUPPRIMER.
+- Un reçu enregistré ne peut pas être modifié (message : contacter l'administrateur).
+- Suppression réservée à l'administrateur : écran principal › menu ⋮ › « Supprimer un reçu (administrateur)… » › numéro du reçu › taper SUPPRIMER.
 
 Android 7.0 ou plus récent. Aucune connexion Internet nécessaire.
 

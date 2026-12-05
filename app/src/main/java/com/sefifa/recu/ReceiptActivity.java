@@ -5,13 +5,9 @@ import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.text.Editable;
-import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -81,12 +77,11 @@ public class ReceiptActivity extends Activity {
         });
     }
 
-    private static final int MENU_DELETE = 1;
+    private static final int MENU_EDIT = 1;
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        // Caché dans le menu « ⋮ » (jamais affiché comme bouton)
-        menu.add(Menu.NONE, MENU_DELETE, Menu.NONE, "Supprimer ce reçu…")
+        menu.add(Menu.NONE, MENU_EDIT, Menu.NONE, "Modifier ce reçu")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
@@ -97,59 +92,17 @@ public class ReceiptActivity extends Activity {
             finish();
             return true;
         }
-        if (item.getItemId() == MENU_DELETE) {
-            confirmDelete();
+        if (item.getItemId() == MENU_EDIT) {
+            // Un reçu enregistré ne peut jamais être modifié.
+            new AlertDialog.Builder(this)
+                    .setTitle("Modification impossible")
+                    .setMessage("Un reçu enregistré ne peut pas être modifié.\n\n"
+                            + "Pour toute correction, veuillez contacter l'administrateur.")
+                    .setPositiveButton("OK", null)
+                    .show();
             return true;
         }
         return super.onOptionsItemSelected(item);
-    }
-
-    /** Suppression protégée : il faut taper SUPPRIMER pour confirmer. */
-    private void confirmDelete() {
-        if (receipt == null) return;
-        final String word = "SUPPRIMER";
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint(word);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-        LinearLayout box = new LinearLayout(this);
-        int p = Ui.dp(this, 20);
-        box.setPadding(p, 0, p, 0);
-        box.addView(input, Ui.fullWidth(this, 0));
-
-        AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("Supprimer le reçu N° " + receipt.number + " ?")
-                .setMessage(receipt.client + " – " + Fmt.money(receipt.total)
-                        + "\n\nLe reçu sera définitivement retiré de l'historique et des rapports PDF."
-                        + "\n\nPour confirmer, tapez " + word + " :")
-                .setView(box)
-                .setNegativeButton("Annuler", null)
-                .setPositiveButton("Supprimer", null)
-                .create();
-        dlg.setOnShowListener(d -> {
-            Button ok = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
-            ok.setTextColor(Color.rgb(198, 40, 40));
-            ok.setEnabled(false);
-            input.addTextChangedListener(new TextWatcher() {
-                public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-                public void onTextChanged(CharSequence s, int a, int b, int c) {}
-                public void afterTextChanged(Editable e) {
-                    ok.setEnabled(word.equals(e.toString().trim().toUpperCase(Fmt.FR)));
-                }
-            });
-            ok.setOnClickListener(v -> {
-                dlg.dismiss();
-                long id = receipt.id;
-                Ui.async(this, () -> {
-                    Db.get(this).delete(id);
-                    return true;
-                }, done -> {
-                    Toast.makeText(this, "Reçu supprimé", Toast.LENGTH_SHORT).show();
-                    finish();
-                });
-            });
-        });
-        dlg.show();
     }
 
     private void shareJpeg() {
