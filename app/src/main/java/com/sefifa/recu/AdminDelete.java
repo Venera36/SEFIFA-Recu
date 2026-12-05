@@ -25,66 +25,84 @@ public final class AdminDelete {
     private static final String WORD = "SUPPRIMER";
 
     public static void confirm(Activity a, Receipt r, Runnable onDeleted) {
-        EditText reason = field(a, "Motif de la suppression (obligatoire)");
-        reason.setSingleLine(false);
-        reason.setMinLines(2);
-        reason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-
-        TextView warn = Ui.text(a, "⚠ Attention : le reçu supprimé sera conservé dans « Reçus supprimés » "
-                + "avec le motif indiqué ci-dessus. Il ne sera plus compté dans les totaux. "
-                + "Il ne pourra être retiré définitivement qu'après un délai d'un an.", 14, false,
-                Color.rgb(160, 60, 0));
-        warn.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 4));
-
-        TextView ask = Ui.text(a, "Pour confirmer, tapez " + WORD + " :", 14, true, Ui.DARK);
-        ask.setPadding(0, Ui.dp(a, 8), 0, 0);
-        EditText word = field(a, WORD);
-        word.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-
+        int p = Ui.dp(a, 20);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(a, 20);
-        box.setPadding(p, 0, p, 0);
+        box.setPadding(p, p, p, Ui.dp(a, 12));
+
+        TextView title = Ui.text(a, "Supprimer le reçu N° " + r.number + " ?", 19, true, Ui.DARK);
+        box.addView(title);
+
+        TextView details = Ui.text(a, Fmt.dateTime(r.ts) + "\n" + r.client + " – " + r.product
+                + " – " + Fmt.kg(r.qty) + " kg\nTotal : " + Fmt.money(r.total), 15, false, Ui.GREY);
+        details.setPadding(0, Ui.dp(a, 6), 0, Ui.dp(a, 6));
+        box.addView(details);
+
+        EditText reason = field(a, "Motif de la suppression (obligatoire)");
+        reason.setSingleLine(false);
+        reason.setMaxLines(3);
+        reason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         box.addView(reason, Ui.fullWidth(a, 0));
-        box.addView(warn, Ui.fullWidth(a, 0));
-        box.addView(ask, Ui.fullWidth(a, 0));
+
+        TextView warn = Ui.text(a, "⚠ Le reçu sera conservé dans « Reçus supprimés » avec ce motif, "
+                + "hors des totaux. Retrait définitif possible seulement après un an.", 13, false,
+                Color.rgb(160, 60, 0));
+        warn.setPadding(0, Ui.dp(a, 8), 0, 0);
+        box.addView(warn);
+
+        TextView ask = Ui.text(a, "Pour confirmer, tapez " + WORD + " :", 14, true, Ui.DARK);
+        ask.setPadding(0, Ui.dp(a, 10), 0, 0);
+        box.addView(ask);
+        EditText word = field(a, WORD);
+        word.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         box.addView(word, Ui.fullWidth(a, 0));
+
+        // Boutons dans la fenêtre (jamais collés à la barre de navigation)
+        LinearLayout buttons = new LinearLayout(a);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        Button cancel = Ui.button(a, "Annuler", false);
+        Button ok = Ui.button(a, "Supprimer", true);
+        LinearLayout.LayoutParams lpc = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams lpo = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lpo.leftMargin = Ui.dp(a, 12);
+        buttons.addView(cancel, lpc);
+        buttons.addView(ok, lpo);
+        LinearLayout.LayoutParams blp = Ui.fullWidth(a, 18);
+        blp.bottomMargin = Ui.dp(a, 8);
+        box.addView(buttons, blp);
+
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
 
-        AlertDialog dlg = new AlertDialog.Builder(a)
-                .setTitle("Supprimer le reçu N° " + r.number + " ?")
-                .setMessage("Date : " + Fmt.dateTime(r.ts)
-                        + "\nClient : " + r.client
-                        + "\nArticle : " + r.product + " – " + Fmt.kg(r.qty) + " kg"
-                        + "\nTotal : " + Fmt.money(r.total))
-                .setView(sv)
-                .setNegativeButton("Annuler", null)
-                .setPositiveButton("Supprimer", null)
-                .create();
-        dlg.setOnShowListener(d -> {
-            Button ok = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
-            ok.setTextColor(Color.rgb(198, 40, 40));
-            ok.setEnabled(false);
-            TextWatcher w = new TextWatcher() {
-                public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
-                public void onTextChanged(CharSequence s, int x, int y, int z) {}
-                public void afterTextChanged(Editable e) {
-                    ok.setEnabled(cleanReason(reason) .length() >= 3
-                            && WORD.equals(word.getText().toString().trim().toUpperCase(Fmt.FR)));
-                }
-            };
-            reason.addTextChangedListener(w);
-            word.addTextChangedListener(w);
-            ok.setOnClickListener(v -> {
-                String motif = cleanReason(reason);
-                dlg.dismiss();
-                Ui.async(a, () -> Db.get(a).softDelete(r.id, motif), done -> {
-                    Toast.makeText(a, done ? "Reçu N° " + r.number + " supprimé (conservé dans « Reçus supprimés »)"
-                            : "Ce reçu était déjà supprimé", Toast.LENGTH_LONG).show();
-                    if (onDeleted != null) onDeleted.run();
-                });
+        AlertDialog dlg = new AlertDialog.Builder(a).setView(sv).create();
+
+        Runnable refresh = () -> {
+            boolean enabled = cleanReason(reason).length() >= 3
+                    && WORD.equals(word.getText().toString().trim().toUpperCase(Fmt.FR));
+            ok.setEnabled(enabled);
+            ok.setAlpha(enabled ? 1f : 0.4f);
+            if (ok.getBackground() instanceof android.graphics.drawable.GradientDrawable) {
+                ((android.graphics.drawable.GradientDrawable) ok.getBackground()).setColor(Color.rgb(198, 40, 40));
+            }
+        };
+        TextWatcher w = new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+            public void onTextChanged(CharSequence s, int x, int y, int z) {}
+            public void afterTextChanged(Editable e) { refresh.run(); }
+        };
+        reason.addTextChangedListener(w);
+        word.addTextChangedListener(w);
+        refresh.run();
+
+        cancel.setOnClickListener(v -> dlg.dismiss());
+        ok.setOnClickListener(v -> {
+            String motif = cleanReason(reason);
+            dlg.dismiss();
+            Ui.async(a, () -> Db.get(a).softDelete(r.id, motif), done -> {
+                Toast.makeText(a, done ? "Reçu N° " + r.number + " supprimé (conservé dans « Reçus supprimés »)"
+                        : "Ce reçu était déjà supprimé", Toast.LENGTH_LONG).show();
+                if (onDeleted != null) onDeleted.run();
             });
         });
         dlg.show();
