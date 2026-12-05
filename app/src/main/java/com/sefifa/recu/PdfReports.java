@@ -19,23 +19,60 @@ import java.util.TreeMap;
 public final class PdfReports {
     private PdfReports() {}
 
+    // ---------------------------------------------------------------- Statistiques
+
+    /** Totaux d'une période : reçus, clients distincts, kg, poissons, montant. */
+    static final class Stats {
+        int receipts, clients, fish, missingFish;
+        double kg;
+        long total;
+
+        static Stats of(List<Receipt> list) {
+            Stats st = new Stats();
+            java.util.HashSet<String> names = new java.util.HashSet<>();
+            for (Receipt r : list) {
+                st.receipts++;
+                st.kg += r.qty;
+                st.total += r.total;
+                st.fish += r.pieces;
+                if (r.pieces == 0 && Products.isCounted(r.product)) st.missingFish++;
+                names.add(r.client.trim().toLowerCase(Fmt.FR));
+            }
+            st.clients = names.size();
+            return st;
+        }
+    }
+
+    /** Encadré de synthèse en haut de chaque rapport. */
+    private static void summaryBox(Doc d, String title, Stats st) {
+        d.summary(title, new String[]{"Reçus", "Clients", "Kg vendus", "Poissons vendus", "Montant total"},
+                new String[]{String.valueOf(st.receipts), String.valueOf(st.clients), Fmt.kg(st.kg),
+                        Fmt.number(st.fish), Fmt.money(st.total)});
+        if (st.missingFish > 0) {
+            d.note(st.missingFish + " reçu(s) de poissons enregistré(s) avant l'ajout du nombre de poissons "
+                    + "ne sont pas comptés dans « Poissons vendus ».");
+        }
+    }
+
     // ---------------------------------------------------------------- Journalier
 
     public static File daily(Context ctx, String day) throws Exception {
         List<Receipt> list = Db.get(ctx).forDay(day);
         Doc d = new Doc("SEFIFA – Rapport journalier du " + Fmt.shortDay(day));
         d.header("Rapport journalier", Fmt.longDay(day));
+        summaryBox(d, "SYNTHÈSE DE LA JOURNÉE", Stats.of(list));
 
-        float[] w = {0.15f, 0.09f, 0.25f, 0.15f, 0.10f, 0.12f, 0.14f};
-        boolean[] right = {false, false, false, false, true, true, true};
+        float[] w = {0.14f, 0.08f, 0.22f, 0.14f, 0.09f, 0.09f, 0.11f, 0.13f};
+        boolean[] right = {false, false, false, false, true, true, true, true};
+        d.space(8);
         d.section("Reçus de la journée");
         if (list.isEmpty()) {
             d.text("Aucun reçu enregistré pour cette journée.");
         } else {
-            d.row(new String[]{"N° reçu", "Heure", "Client", "Article", "Qté (kg)", "Prix/kg", "Montant"}, w, right, true, true);
+            d.row(new String[]{"N° reçu", "Heure", "Client", "Article", "Kg", "Poissons", "Prix/kg", "Montant"}, w, right, true, true);
             for (int i = 0; i < list.size(); i++) {
                 Receipt r = list.get(i);
-                d.row(new String[]{r.number, Fmt.time(r.ts), r.client, r.product, Fmt.kg(r.qty),
+                d.row(new String[]{r.number, Fmt.time(r.ts), r.client, r.product, Fmt.kg(r.qty), fish(r),
                         Fmt.number(r.price), Fmt.number(r.total)}, w, right, false, i % 2 == 1);
             }
         }
@@ -43,11 +80,6 @@ public final class PdfReports {
         d.space(10);
         d.section("Totaux par article");
         productTotals(d, list);
-
-        d.space(10);
-        long total = 0;
-        for (Receipt r : list) total += r.total;
-        d.bigTotal("TOTAL DE LA JOURNÉE", Fmt.money(total), list.size() + " reçu(s)");
 
         deletedSection(d, Db.get(ctx).deletedForDay(day), "Reçus supprimés de cette journée (non comptés)");
 
@@ -66,42 +98,14 @@ public final class PdfReports {
 
         Doc d = new Doc("SEFIFA – Rapport mensuel " + Fmt.monthName(ym));
         d.header("Rapport mensuel", Fmt.monthName(ym));
+        summaryBox(d, "SYNTHÈSE DU MOIS", Stats.of(list));
 
-        long total = 0;
-        double kg = 0;
-        for (Receipt r : list) {
-            total += r.total;
-            kg += r.qty;
-        }
-        d.bigTotal("CHIFFRE D'AFFAIRES DU MOIS", Fmt.money(total),
-                list.size() + " reçu(s) – " + Fmt.kg(kg) + " kg vendus");
-
-        d.space(6);
+        d.space(8);
         d.section("Totaux par article");
         productTotals(d, list);
 
-        // Comparaison avec le mois précédent
         d.space(10);
-        d.section("Comparaison avec " + Fmt.monthName(prevYm));
-        float[] cw = {0.31f, 0.20f, 0.20f, 0.17f, 0.12f};
-        boolean[] cr = {false, true, true, true, true};
-        d.row(new String[]{"", Fmt.monthName(ym), Fmt.monthName(prevYm), "Écart", "%"}, cw, cr, true, true);
-        long pTotal = 0;
-        double pKg = 0;
-        for (Receipt r : prev) {
-            pTotal += r.total;
-            pKg += r.qty;
-        }
-        compRow(d, "Chiffre d'affaires (CFA)", total, pTotal, false, cw, cr, false);
-        compRow(d, "Quantité vendue (kg)", kg, pKg, true, cw, cr, true);
-        compRow(d, "Nombre de reçus", list.size(), prev.size(), false, cw, cr, false);
-        Map<String, long[]> cur = byProduct(list), old = byProduct(prev);
-        int i = 1;
-        for (String p : allProducts(cur, old)) {
-            long a = cur.containsKey(p) ? cur.get(p)[1] : 0;
-            long b = old.containsKey(p) ? old.get(p)[1] : 0;
-            compRow(d, p + " (CFA)", a, b, false, cw, cr, i++ % 2 == 0);
-        }
+        comparison(d, Fmt.monthName(ym), Fmt.monthName(prevYm), list, prev);
 
         // Graphique sur 6 mois
         d.space(14);
@@ -118,27 +122,16 @@ public final class PdfReports {
         // Détail par jour
         d.space(10);
         d.section("Détail par jour");
-        TreeMap<String, double[]> days = new TreeMap<>();
+        TreeMap<String, List<Receipt>> days = new TreeMap<>();
         for (Receipt r : list) {
-            double[] s = days.get(r.day);
-            if (s == null) days.put(r.day, s = new double[3]);
-            s[0]++;
-            s[1] += r.qty;
-            s[2] += r.total;
+            List<Receipt> l = days.get(r.day);
+            if (l == null) days.put(r.day, l = new java.util.ArrayList<>());
+            l.add(r);
         }
-        float[] dw = {0.40f, 0.18f, 0.18f, 0.24f};
-        boolean[] dr = {false, true, true, true};
         if (days.isEmpty()) {
             d.text("Aucun reçu enregistré ce mois-ci.");
         } else {
-            d.row(new String[]{"Date", "Reçus", "Qté (kg)", "Montant (CFA)"}, dw, dr, true, true);
-            int j = 0;
-            for (Map.Entry<String, double[]> e : days.entrySet()) {
-                double[] s = e.getValue();
-                d.row(new String[]{Fmt.longDay(e.getKey()), String.valueOf((long) s[0]), Fmt.kg(s[1]),
-                        Fmt.number((long) s[2])}, dw, dr, false, j++ % 2 == 1);
-            }
-            d.row(new String[]{"TOTAL", String.valueOf(list.size()), Fmt.kg(kg), Fmt.number(total)}, dw, dr, true, true);
+            periodTable(d, "Date", days, true, list);
         }
 
         deletedSection(d, db.deletedForMonth(ym), "Reçus supprimés ce mois-ci (non comptés)");
@@ -148,7 +141,104 @@ public final class PdfReports {
         return f;
     }
 
+    // ---------------------------------------------------------------- Annuel
+
+    public static File yearly(Context ctx, String year) throws Exception {
+        Db db = Db.get(ctx);
+        List<Receipt> list = db.forMonth(year);            // motif « année-% »
+        String prevYear = String.valueOf(Integer.parseInt(year) - 1);
+        List<Receipt> prev = db.forMonth(prevYear);
+
+        Doc d = new Doc("SEFIFA – Rapport annuel " + year);
+        d.header("Rapport annuel", year);
+        summaryBox(d, "SYNTHÈSE DE L'ANNÉE " + year, Stats.of(list));
+
+        d.space(8);
+        d.section("Totaux par article");
+        productTotals(d, list);
+
+        d.space(10);
+        comparison(d, year, prevYear, list, prev);
+
+        // Graphique par mois
+        d.space(14);
+        d.section("Chiffre d'affaires par mois (" + year + ")");
+        String[] labels = new String[12];
+        long[] values = new long[12];
+        for (int k = 0; k < 12; k++) {
+            String m = String.format(java.util.Locale.ROOT, "%s-%02d", year, k + 1);
+            labels[k] = Fmt.monthShort(m).replace(" " + year.substring(2), "");
+            values[k] = (long) db.summary(m + "-%")[2];
+        }
+        d.barChart(labels, values);
+
+        // Détail par mois
+        d.space(10);
+        d.section("Détail par mois");
+        TreeMap<String, List<Receipt>> months = new TreeMap<>();
+        for (Receipt r : list) {
+            String m = r.day.substring(0, 7);
+            List<Receipt> l = months.get(m);
+            if (l == null) months.put(m, l = new java.util.ArrayList<>());
+            l.add(r);
+        }
+        if (months.isEmpty()) {
+            d.text("Aucun reçu enregistré cette année.");
+        } else {
+            periodTable(d, "Mois", months, false, list);
+        }
+
+        deletedSection(d, db.deletedForMonth(year), "Reçus supprimés cette année (non comptés)");
+
+        File f = new File(ShareProvider.dir(ctx), "Rapport_annuel_SEFIFA_" + year + ".pdf");
+        d.save(f);
+        return f;
+    }
+
     // ---------------------------------------------------------------- Aides
+
+    private static String fish(Receipt r) {
+        if (r.pieces > 0) return String.valueOf(r.pieces);
+        return Products.isCounted(r.product) ? "–" : "";
+    }
+
+    /** Tableau par jour (mensuel) ou par mois (annuel). */
+    private static void periodTable(Doc d, String firstCol, TreeMap<String, List<Receipt>> groups,
+                                    boolean days, List<Receipt> all) {
+        float[] w = {0.30f, 0.11f, 0.11f, 0.13f, 0.14f, 0.21f};
+        boolean[] right = {false, true, true, true, true, true};
+        d.row(new String[]{firstCol, "Reçus", "Clients", "Kg", "Poissons", "Montant (CFA)"}, w, right, true, true);
+        int j = 0;
+        for (Map.Entry<String, List<Receipt>> e : groups.entrySet()) {
+            Stats st = Stats.of(e.getValue());
+            String label = days ? Fmt.longDay(e.getKey()) : Fmt.monthName(e.getKey());
+            d.row(new String[]{label, String.valueOf(st.receipts), String.valueOf(st.clients), Fmt.kg(st.kg),
+                    Fmt.number(st.fish), Fmt.number(st.total)}, w, right, false, j++ % 2 == 1);
+        }
+        Stats t = Stats.of(all);
+        d.row(new String[]{"TOTAL", String.valueOf(t.receipts), String.valueOf(t.clients), Fmt.kg(t.kg),
+                Fmt.number(t.fish), Fmt.number(t.total)}, w, right, true, true);
+    }
+
+    private static void comparison(Doc d, String curName, String prevName, List<Receipt> list, List<Receipt> prev) {
+        d.section("Comparaison avec " + prevName);
+        float[] cw = {0.31f, 0.20f, 0.20f, 0.17f, 0.12f};
+        boolean[] cr = {false, true, true, true, true};
+        d.row(new String[]{"", curName, prevName, "Écart", "%"}, cw, cr, true, true);
+        Stats a = Stats.of(list), b = Stats.of(prev);
+        compRow(d, "Chiffre d'affaires (CFA)", a.total, b.total, false, cw, cr, false);
+        compRow(d, "Quantité vendue (kg)", a.kg, b.kg, true, cw, cr, true);
+        compRow(d, "Poissons vendus", a.fish, b.fish, false, cw, cr, false);
+        compRow(d, "Nombre de reçus", a.receipts, b.receipts, false, cw, cr, true);
+        compRow(d, "Nombre de clients", a.clients, b.clients, false, cw, cr, false);
+        Map<String, long[]> cur = byProduct(list), old = byProduct(prev);
+        int i = 1;
+        for (String p : allProducts(cur, old)) {
+            long x = cur.containsKey(p) ? cur.get(p)[1] : 0;
+            long y = old.containsKey(p) ? old.get(p)[1] : 0;
+            compRow(d, p + " (CFA)", x, y, false, cw, cr, i++ % 2 == 0);
+        }
+    }
 
     private static void deletedSection(Doc d, List<Receipt> del, String title) {
         if (del.isEmpty()) return;
@@ -164,16 +254,17 @@ public final class PdfReports {
         }
     }
 
-    /** Par article : [quantité en grammes, montant CFA, nombre de reçus] */
+    /** Par article : [quantité en grammes, montant CFA, nombre de reçus, poissons] */
     private static Map<String, long[]> byProduct(List<Receipt> list) {
         Map<String, long[]> m = new LinkedHashMap<>();
-        for (String p : Products.LABELS) m.put(p, new long[3]);
+        for (String p : Products.LABELS) m.put(p, new long[4]);
         for (Receipt r : list) {
             long[] s = m.get(r.product);
-            if (s == null) m.put(r.product, s = new long[3]);
+            if (s == null) m.put(r.product, s = new long[4]);
             s[0] += Math.round(r.qty * 1000);
             s[1] += r.total;
             s[2]++;
+            s[3] += r.pieces;
         }
         return m;
     }
@@ -185,20 +276,23 @@ public final class PdfReports {
     }
 
     private static void productTotals(Doc d, List<Receipt> list) {
-        float[] w = {0.36f, 0.16f, 0.20f, 0.28f};
-        boolean[] right = {false, true, true, true};
-        d.row(new String[]{"Article", "Reçus", "Qté (kg)", "Montant (CFA)"}, w, right, true, true);
+        float[] w = {0.30f, 0.13f, 0.17f, 0.16f, 0.24f};
+        boolean[] right = {false, true, true, true, true};
+        d.row(new String[]{"Article", "Reçus", "Kg", "Poissons", "Montant (CFA)"}, w, right, true, true);
         int i = 0;
-        long cnt = 0, g = 0, t = 0;
+        long cnt = 0, g = 0, t = 0, f = 0;
         for (Map.Entry<String, long[]> e : byProduct(list).entrySet()) {
             long[] s = e.getValue();
-            d.row(new String[]{e.getKey(), String.valueOf(s[2]), Fmt.kg(s[0] / 1000.0), Fmt.number(s[1])},
+            String fishCell = Products.isCounted(e.getKey()) ? Fmt.number(s[3]) : "–";
+            d.row(new String[]{e.getKey(), String.valueOf(s[2]), Fmt.kg(s[0] / 1000.0), fishCell, Fmt.number(s[1])},
                     w, right, false, i++ % 2 == 1);
             cnt += s[2];
             g += s[0];
             t += s[1];
+            f += s[3];
         }
-        d.row(new String[]{"TOTAL", String.valueOf(cnt), Fmt.kg(g / 1000.0), Fmt.number(t)}, w, right, true, true);
+        d.row(new String[]{"TOTAL", String.valueOf(cnt), Fmt.kg(g / 1000.0), Fmt.number(f), Fmt.number(t)},
+                w, right, true, true);
     }
 
     private static void compRow(Doc d, String label, double cur, double prev, boolean isKg,
@@ -341,6 +435,39 @@ public final class PdfReports {
             c.drawLine(M, y, W - M, y, line);
         }
 
+        /** Encadré de synthèse : 5 chiffres clés côte à côte. */
+        void summary(String title, String[] labels, String[] values) {
+            float h = 66;
+            ensure(h + 10);
+            y += 4;
+            fill.setColor(Color.rgb(226, 238, 243));
+            c.drawRect(M, y, W - M, y + h, fill);
+            c.drawText(title, M + 10, y + 15, ReceiptRenderer.paint(9.5f, true, BRAND));
+            float cw = (W - 2 * M) / (float) labels.length;
+            TextPaint lab = ReceiptRenderer.paint(8f, false, GREY);
+            for (int i = 0; i < labels.length; i++) {
+                boolean last = i == labels.length - 1;
+                TextPaint val = ReceiptRenderer.paint(last ? 13.5f : 15f, true, last ? BRAND : DARK);
+                float cx = M + cw * i + cw / 2f;
+                String v = TextUtils.ellipsize(values[i], val, cw - 6, TextUtils.TruncateAt.END).toString();
+                c.drawText(v, cx - val.measureText(v) / 2f, y + 41, val);
+                c.drawText(labels[i], cx - lab.measureText(labels[i]) / 2f, y + 56, lab);
+            }
+            y += h + 6;
+        }
+
+        void note(String s) {
+            TextPaint p = ReceiptRenderer.paint(8f, false, GREY);
+            android.text.StaticLayout sl = android.text.StaticLayout.Builder
+                    .obtain(s, 0, s.length(), p, (int) (W - 2 * M)).build();
+            ensure(sl.getHeight() + 6);
+            c.save();
+            c.translate(M, y);
+            sl.draw(c);
+            c.restore();
+            y += sl.getHeight() + 4;
+        }
+
         void bigTotal(String label, String amount, String detail) {
             ensure(60);
             y += 6;
@@ -361,11 +488,11 @@ public final class PdfReports {
             for (long v : values) max = Math.max(max, v);
             float cw = W - 2 * M;
             float slot = cw / values.length;
-            float barW = slot * 0.55f;
+            float barW = slot * (values.length > 6 ? 0.62f : 0.55f);
             float base = y + chartH;
             c.drawLine(M, base, W - M, base, line);
             TextPaint lab = ReceiptRenderer.paint(8.5f, false, GREY);
-            TextPaint val = ReceiptRenderer.paint(8f, true, DARK);
+            TextPaint val = ReceiptRenderer.paint(values.length > 6 ? 6f : 8f, true, DARK);
             for (int i = 0; i < values.length; i++) {
                 float h = (chartH - 18) * values[i] / (float) max;
                 float x = M + i * slot + (slot - barW) / 2f;

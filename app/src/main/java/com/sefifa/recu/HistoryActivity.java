@@ -51,6 +51,10 @@ public class HistoryActivity extends BaseActivity {
         monthly.setOnClickListener(v -> pickMonth());
         top.addView(monthly, Ui.fullWidth(this, 8));
 
+        Button yearly = Ui.button(this, "Rapport annuel + comparaison (PDF)", false);
+        yearly.setOnClickListener(v -> pickYear());
+        top.addView(yearly, Ui.fullWidth(this, 8));
+
         TextView hint = Ui.text(this, "Touchez un reçu pour l'ouvrir. Touchez une date pour partager le PDF du jour.", 13, false, Ui.GREY);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
         top.addView(hint);
@@ -146,6 +150,24 @@ public class HistoryActivity extends BaseActivity {
         });
     }
 
+    private void pickYear() {
+        Ui.async(this, () -> Db.get(this).years(), years -> {
+            String thisYear = Fmt.monthKey(System.currentTimeMillis()).substring(0, 4);
+            if (!years.contains(thisYear)) years.add(0, thisYear);
+            String[] labels = years.toArray(new String[0]);
+            new AlertDialog.Builder(this)
+                    .setTitle("Choisir l'année")
+                    .setItems(labels, (dlg, which) -> shareYear(years.get(which)))
+                    .setNegativeButton("Annuler", null)
+                    .show();
+        });
+    }
+
+    private void shareYear(String y) {
+        Ui.async(this, () -> PdfReports.yearly(this, y), f ->
+                Files.share(this, f, "application/pdf", "Rapport annuel SEFIFA – " + y));
+    }
+
     private void shareMonth(String ym) {
         Ui.async(this, () -> PdfReports.monthly(this, ym), f ->
                 Files.share(this, f, "application/pdf", "Rapport mensuel SEFIFA – " + Fmt.monthName(ym)));
@@ -191,7 +213,8 @@ public class HistoryActivity extends BaseActivity {
             }
             a.setText(r.client + "  –  " + Fmt.money(r.total));
             b.setText(Fmt.time(r.ts) + " · N° " + r.number + " · " + r.product + " · "
-                    + Fmt.kg(r.qty) + " kg × " + Fmt.money(r.price));
+                    + Fmt.kg(r.qty) + " kg" + (r.pieces > 0 ? " (" + r.pieces + " poissons)" : "")
+                    + " × " + Fmt.money(r.price));
             return row;
         }
     }

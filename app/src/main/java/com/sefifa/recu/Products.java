@@ -10,6 +10,13 @@ public final class Products {
     public static final String[] KEYS = {"tilapia", "crevettes", "poisson_chat"};
     public static final String[] LABELS = {"Tilapia", "Crevettes", "Poisson-chat"};
     public static final long[] DEFAULT_PRICES = {2500, 0, 0};
+    /** Articles pour lesquels on compte le nombre de poissons (pas les crevettes). */
+    public static final boolean[] COUNTED = {true, false, true};
+
+    public static boolean isCounted(String label) {
+        for (int i = 0; i < LABELS.length; i++) if (LABELS[i].equals(label)) return COUNTED[i];
+        return false;
+    }
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("prix", Context.MODE_PRIVATE);

@@ -65,6 +65,7 @@ public final class ReceiptRenderer {
         y = row(c, "Client", r.client, label, valueBold, y);
         y = row(c, "Article", r.product, label, valueBold, y);
         y = row(c, "Quantité", Fmt.kg(r.qty) + " kg", label, value, y);
+        if (r.pieces > 0) y = row(c, "Nombre de poissons", String.valueOf(r.pieces), label, value, y);
         y = row(c, "Prix par kg", Fmt.money(r.price), label, value, y);
         y += 4;
         dashed(c, y);

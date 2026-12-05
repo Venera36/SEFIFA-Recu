@@ -23,7 +23,8 @@ import android.widget.TextView;
 /** Écran principal : saisie d'un nouveau reçu. */
 public class MainActivity extends BaseActivity {
 
-    private EditText client, price, qty;
+    private EditText client, price, qty, pieces;
+    private android.view.View piecesLabel;
     private RadioGroup products;
     private TextView total, today;
     private int selected = 0;
@@ -76,8 +77,16 @@ public class MainActivity extends BaseActivity {
         qty = field("Ex. : 12,5");
         qty.setKeyListener(DigitsKeyListener.getInstance("0123456789.,"));
         qty.setRawInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        qty.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        qty.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         root.addView(qty);
+
+        // Nombre de poissons (Tilapia, Poisson-chat)
+        piecesLabel = Ui.label(this, "Nombre de poissons");
+        root.addView(piecesLabel);
+        pieces = field("Ex. : 15");
+        pieces.setInputType(InputType.TYPE_CLASS_NUMBER);
+        pieces.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        root.addView(pieces);
 
         // Total
         total = Ui.text(this, "", 22, true, Ui.BRAND);
@@ -119,8 +128,10 @@ public class MainActivity extends BaseActivity {
             selected = id - 1000;
             Products.setLastSelected(this, selected);
             price.setText(String.valueOf(Products.price(this, selected)));
+            updatePiecesVisibility();
             updateTotal();
         });
+        updatePiecesVisibility();
         TextWatcher w = new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -195,6 +206,13 @@ public class MainActivity extends BaseActivity {
                 today.setText("Aujourd'hui : " + (long) s[0] + " reçu(s) – " + Fmt.money((long) s[2])));
     }
 
+    private void updatePiecesVisibility() {
+        int v = Products.COUNTED[selected] ? android.view.View.VISIBLE : android.view.View.GONE;
+        piecesLabel.setVisibility(v);
+        pieces.setVisibility(v);
+        if (v == android.view.View.GONE) pieces.setError(null);
+    }
+
     private void validate() {
         if (saving) return;
         String name = client.getText().toString().trim().replaceAll("\\s+", " ");
@@ -216,6 +234,17 @@ public class MainActivity extends BaseActivity {
             qty.requestFocus();
             return;
         }
+        int n = 0;
+        if (Products.COUNTED[selected]) {
+            double nd = Fmt.parse(pieces.getText().toString());
+            if (nd < 1 || nd != Math.floor(nd) || nd > 100000) {
+                pieces.setError("Veuillez saisir le nombre de poissons");
+                pieces.requestFocus();
+                return;
+            }
+            n = (int) nd;
+        }
+        final int fn = n;
         q = Math.round(q * 1000.0) / 1000.0;
         long t = Math.round(q * p);
         final double fq = q;
@@ -224,20 +253,24 @@ public class MainActivity extends BaseActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Confirmer le reçu")
                 .setMessage("Client : " + name + "\nArticle : " + product
-                        + "\nQuantité : " + Fmt.kg(q) + " kg\nPrix/kg : " + Fmt.money(p)
+                        + "\nQuantité : " + Fmt.kg(q) + " kg"
+                        + (fn > 0 ? "\nNombre de poissons : " + fn : "")
+                        + "\nPrix/kg : " + Fmt.money(p)
                         + "\n\nTotal : " + Fmt.money(t))
                 .setNegativeButton("Modifier", null)
-                .setPositiveButton("Enregistrer", (dlg, which) -> save(name, product, p, fq))
+                .setPositiveButton("Enregistrer", (dlg, which) -> save(name, product, p, fq, fn))
                 .show();
     }
 
-    private void save(String name, String product, long p, double q) {
+    private void save(String name, String product, long p, double q, int n) {
         saving = true;
         Products.setPrice(this, selected, p); // mémorise le prix pour la prochaine fois
-        Ui.async(this, () -> Db.get(this).insert(name, product, p, q), r -> {
+        Ui.async(this, () -> Db.get(this).insert(name, product, p, q, n), r -> {
             saving = false;
             client.setText("");
             qty.setText("");
+            pieces.setText("");
+            pieces.setError(null);
             client.setError(null);
             qty.setError(null);
             Intent i = new Intent(this, ReceiptActivity.class);

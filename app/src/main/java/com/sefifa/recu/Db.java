@@ -20,7 +20,7 @@ public class Db extends SQLiteOpenHelper {
     }
 
     private Db(Context c) {
-        super(c, "sefifa.db", null, 2);
+        super(c, "sefifa.db", null, 3);
     }
 
     @Override
@@ -37,7 +37,8 @@ public class Db extends SQLiteOpenHelper {
                 + "qty REAL NOT NULL,"
                 + "total INTEGER NOT NULL,"
                 + "deleted_at INTEGER,"
-                + "delete_reason TEXT)");
+                + "delete_reason TEXT,"
+                + "pieces INTEGER)");
         db.execSQL("CREATE INDEX idx_receipts_day ON receipts(day)");
     }
 
@@ -48,10 +49,14 @@ public class Db extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE receipts ADD COLUMN deleted_at INTEGER");
             db.execSQL("ALTER TABLE receipts ADD COLUMN delete_reason TEXT");
         }
+        if (oldV < 3) {
+            // Version 3 : nombre de poissons vendus
+            db.execSQL("ALTER TABLE receipts ADD COLUMN pieces INTEGER");
+        }
     }
 
     /** Crée et enregistre un nouveau reçu. */
-    public synchronized Receipt insert(String client, String product, long price, double qty) {
+    public synchronized Receipt insert(String client, String product, long price, double qty, int pieces) {
         SQLiteDatabase db = getWritableDatabase();
         Receipt r = new Receipt();
         r.ts = System.currentTimeMillis();
@@ -59,6 +64,7 @@ public class Db extends SQLiteOpenHelper {
         r.client = client;
         r.product = product;
         r.price = price;
+        r.pieces = Math.max(0, pieces);
         r.qty = Math.round(qty * 1000.0) / 1000.0;
         r.total = Math.round(r.qty * price);
 
@@ -81,6 +87,7 @@ public class Db extends SQLiteOpenHelper {
             v.put("price", r.price);
             v.put("qty", r.qty);
             v.put("total", r.total);
+            if (r.pieces > 0) v.put("pieces", r.pieces);
             r.id = db.insertOrThrow("receipts", null, v);
             db.setTransactionSuccessful();
         } finally {
@@ -161,6 +168,16 @@ public class Db extends SQLiteOpenHelper {
         return out;
     }
 
+    /** Années ayant des reçus, de la plus récente à la plus ancienne ("yyyy"). */
+    public List<String> years() {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT substr(day, 1, 4) AS y FROM receipts WHERE deleted_at IS NULL ORDER BY y DESC", null)) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
     /** Résumé : [nombre de reçus, total kg, total CFA] pour les jours correspondant au motif LIKE. */
     public double[] summary(String dayLike) {
         try (Cursor c = getReadableDatabase().rawQuery(
@@ -189,6 +206,8 @@ public class Db extends SQLiteOpenHelper {
                 int di = c.getColumnIndexOrThrow("deleted_at");
                 r.deletedAt = c.isNull(di) ? 0 : c.getLong(di);
                 r.deleteReason = c.getString(c.getColumnIndexOrThrow("delete_reason"));
+                int pi = c.getColumnIndexOrThrow("pieces");
+                r.pieces = c.isNull(pi) ? 0 : c.getInt(pi);
                 out.add(r);
             }
         }
