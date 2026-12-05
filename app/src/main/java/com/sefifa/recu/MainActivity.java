@@ -137,13 +137,15 @@ public class MainActivity extends Activity {
         refreshToday();
     }
 
-    private static final int MENU_HISTORY = 1, MENU_ADMIN_DELETE = 2;
+    private static final int MENU_HISTORY = 1, MENU_ADMIN_DELETE = 2, MENU_DELETED = 3;
 
     @Override
     public boolean onCreateOptionsMenu(android.view.Menu menu) {
         menu.add(android.view.Menu.NONE, MENU_HISTORY, 1, "Historique et rapports")
                 .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
-        menu.add(android.view.Menu.NONE, MENU_ADMIN_DELETE, 2, "Supprimer un reçu (administrateur)…")
+        menu.add(android.view.Menu.NONE, MENU_DELETED, 2, "Reçus supprimés")
+                .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+        menu.add(android.view.Menu.NONE, MENU_ADMIN_DELETE, 3, "Supprimer un reçu (administrateur)…")
                 .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
         return true;
     }
@@ -152,6 +154,10 @@ public class MainActivity extends Activity {
     public boolean onOptionsItemSelected(android.view.MenuItem item) {
         if (item.getItemId() == MENU_HISTORY) {
             startActivity(new Intent(this, HistoryActivity.class));
+            return true;
+        }
+        if (item.getItemId() == MENU_DELETED) {
+            startActivity(new Intent(this, DeletedActivity.class));
             return true;
         }
         if (item.getItemId() == MENU_ADMIN_DELETE) {

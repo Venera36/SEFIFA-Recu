@@ -20,7 +20,7 @@ public class Db extends SQLiteOpenHelper {
     }
 
     private Db(Context c) {
-        super(c, "sefifa.db", null, 1);
+        super(c, "sefifa.db", null, 2);
     }
 
     @Override
@@ -35,13 +35,19 @@ public class Db extends SQLiteOpenHelper {
                 + "product TEXT NOT NULL,"
                 + "price INTEGER NOT NULL,"
                 + "qty REAL NOT NULL,"
-                + "total INTEGER NOT NULL)");
+                + "total INTEGER NOT NULL,"
+                + "deleted_at INTEGER,"
+                + "delete_reason TEXT)");
         db.execSQL("CREATE INDEX idx_receipts_day ON receipts(day)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {
-        // Première version : rien à migrer.
+        if (oldV < 2) {
+            // Version 2 : reçus supprimés conservés avec leur motif
+            db.execSQL("ALTER TABLE receipts ADD COLUMN deleted_at INTEGER");
+            db.execSQL("ALTER TABLE receipts ADD COLUMN delete_reason TEXT");
+        }
     }
 
     /** Crée et enregistre un nouveau reçu. */
@@ -94,26 +100,62 @@ public class Db extends SQLiteOpenHelper {
     }
 
     public List<Receipt> forDay(String day) {
-        return query("day = ?", new String[]{day}, "ts ASC, id ASC");
+        return query("day = ? AND deleted_at IS NULL", new String[]{day}, "ts ASC, id ASC");
     }
 
     public List<Receipt> forMonth(String ym) {
-        return query("day LIKE ?", new String[]{ym + "-%"}, "ts ASC, id ASC");
+        return query("day LIKE ? AND deleted_at IS NULL", new String[]{ym + "-%"}, "ts ASC, id ASC");
     }
 
     public List<Receipt> all() {
-        return query(null, null, "ts DESC, id DESC");
+        return query("deleted_at IS NULL", null, "ts DESC, id DESC");
     }
 
-    public void delete(long id) {
-        getWritableDatabase().delete("receipts", "id = ?", new String[]{String.valueOf(id)});
+    // ------------------------------------------------ Reçus supprimés
+
+    /** Suppression : le reçu est conservé dans « Reçus supprimés » avec son motif. */
+    public boolean softDelete(long id, String reason) {
+        ContentValues v = new ContentValues();
+        v.put("deleted_at", System.currentTimeMillis());
+        v.put("delete_reason", reason);
+        return getWritableDatabase().update("receipts", v, "id = ? AND deleted_at IS NULL",
+                new String[]{String.valueOf(id)}) == 1;
+    }
+
+    /** Date à partir de laquelle un reçu supprimé peut être retiré définitivement (1 an). */
+    public static long purgeAllowedFrom(long deletedAt) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(deletedAt);
+        c.add(java.util.Calendar.YEAR, 1);
+        return c.getTimeInMillis();
+    }
+
+    /** Retrait définitif, uniquement si le reçu est supprimé depuis au moins un an. */
+    public boolean purge(long id) {
+        Receipt r = byId(id);
+        if (r == null || !r.isDeleted()) return false;
+        if (System.currentTimeMillis() < purgeAllowedFrom(r.deletedAt)) return false;
+        return getWritableDatabase().delete("receipts", "id = ? AND deleted_at IS NOT NULL",
+                new String[]{String.valueOf(id)}) == 1;
+    }
+
+    public List<Receipt> deletedAll() {
+        return query("deleted_at IS NOT NULL", null, "deleted_at DESC, id DESC");
+    }
+
+    public List<Receipt> deletedForDay(String day) {
+        return query("day = ? AND deleted_at IS NOT NULL", new String[]{day}, "ts ASC, id ASC");
+    }
+
+    public List<Receipt> deletedForMonth(String ym) {
+        return query("day LIKE ? AND deleted_at IS NOT NULL", new String[]{ym + "-%"}, "ts ASC, id ASC");
     }
 
     /** Mois ayant des reçus, du plus récent au plus ancien ("yyyy-MM"). */
     public List<String> months() {
         List<String> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT DISTINCT substr(day, 1, 7) AS m FROM receipts ORDER BY m DESC", null)) {
+                "SELECT DISTINCT substr(day, 1, 7) AS m FROM receipts WHERE deleted_at IS NULL ORDER BY m DESC", null)) {
             while (c.moveToNext()) out.add(c.getString(0));
         }
         return out;
@@ -122,7 +164,7 @@ public class Db extends SQLiteOpenHelper {
     /** Résumé : [nombre de reçus, total kg, total CFA] pour les jours correspondant au motif LIKE. */
     public double[] summary(String dayLike) {
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT COUNT(*), COALESCE(SUM(qty), 0), COALESCE(SUM(total), 0) FROM receipts WHERE day LIKE ?",
+                "SELECT COUNT(*), COALESCE(SUM(qty), 0), COALESCE(SUM(total), 0) FROM receipts WHERE day LIKE ? AND deleted_at IS NULL",
                 new String[]{dayLike})) {
             if (c.moveToFirst()) return new double[]{c.getLong(0), c.getDouble(1), c.getLong(2)};
         }
@@ -144,6 +186,9 @@ public class Db extends SQLiteOpenHelper {
                 r.price = c.getLong(c.getColumnIndexOrThrow("price"));
                 r.qty = c.getDouble(c.getColumnIndexOrThrow("qty"));
                 r.total = c.getLong(c.getColumnIndexOrThrow("total"));
+                int di = c.getColumnIndexOrThrow("deleted_at");
+                r.deletedAt = c.isNull(di) ? 0 : c.getLong(di);
+                r.deleteReason = c.getString(c.getColumnIndexOrThrow("delete_reason"));
                 out.add(r);
             }
         }

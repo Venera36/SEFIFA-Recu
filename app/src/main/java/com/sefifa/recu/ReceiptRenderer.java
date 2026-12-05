@@ -5,7 +5,10 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 
@@ -27,9 +30,10 @@ public final class ReceiptRenderer {
     private static final int DARK = Color.rgb(20, 28, 36);
     private static final int GREY = Color.rgb(96, 104, 112);
     private static final int BRAND = Color.rgb(11, 94, 126);
+    private static final int RED = Color.rgb(198, 40, 40);
 
     public static Bitmap render(Receipt r) {
-        Bitmap big = Bitmap.createBitmap(W, 2000, Bitmap.Config.ARGB_8888);
+        Bitmap big = Bitmap.createBitmap(W, 2600, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(big);
         c.drawColor(Color.WHITE);
 
@@ -81,12 +85,46 @@ public final class ReceiptRenderer {
         }
         centered(c, "Scannez pour voir les détails du reçu", small, y);
         y += 52;
-        centered(c, "Merci pour votre achat !", paint(30, true, DARK), y);
-        y += 60;
+        if (r.isDeleted()) {
+            TextPaint red = paint(28, true, RED);
+            centered(c, "REÇU ANNULÉ le " + Fmt.dateTime(r.deletedAt), red, y);
+            y += 40;
+            StaticLayout sl = StaticLayout.Builder.obtain("Motif : " + r.deleteReason, 0,
+                    ("Motif : " + r.deleteReason).length(), paint(26, false, RED), W - PAD * 2)
+                    .setAlignment(Layout.Alignment.ALIGN_CENTER).build();
+            c.save();
+            c.translate(PAD, y - 26);
+            sl.draw(c);
+            c.restore();
+            y += sl.getHeight() + 30;
+        } else {
+            centered(c, "Merci pour votre achat !", paint(30, true, DARK), y);
+            y += 60;
+        }
 
+        if (r.isDeleted()) stamp(c, y);
         Bitmap out = Bitmap.createBitmap(big, 0, 0, W, Math.min((int) y, big.getHeight()));
         if (out != big) big.recycle();
         return out;
+    }
+
+    /** Tampon rouge « ANNULÉ » en diagonale. */
+    private static void stamp(Canvas c, float height) {
+        Paint p = paint(150, true, RED);
+        p.setAlpha(110);
+        Paint box = new Paint(Paint.ANTI_ALIAS_FLAG);
+        box.setStyle(Paint.Style.STROKE);
+        box.setStrokeWidth(10);
+        box.setColor(RED);
+        box.setAlpha(110);
+        String t = "ANNULÉ";
+        float tw = p.measureText(t);
+        c.save();
+        c.rotate(-28, W / 2f, height * 0.42f);
+        c.drawText(t, (W - tw) / 2f, height * 0.42f + 50, p);
+        c.drawRoundRect(new RectF((W - tw) / 2f - 30, height * 0.42f - 95,
+                (W + tw) / 2f + 30, height * 0.42f + 90), 24, 24, box);
+        c.restore();
     }
 
     private static float row(Canvas c, String k, String v, TextPaint kp, TextPaint vp, float y) {

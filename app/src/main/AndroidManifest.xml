@@ -31,6 +31,10 @@
             android:name=".HistoryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".DeletedActivity"
+            android:exported="false" />
+
         <provider
             android:name=".ShareProvider"
             android:authorities="com.sefifa.recu.partage"

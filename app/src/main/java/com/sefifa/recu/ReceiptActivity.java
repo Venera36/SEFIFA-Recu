@@ -22,6 +22,8 @@ public class ReceiptActivity extends Activity {
     private Receipt receipt;
     private Bitmap bitmap;
     private ImageView image;
+    private Button gallery, again;
+    private android.widget.TextView banner;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -35,6 +37,14 @@ public class ReceiptActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
         root.setBackgroundColor(Color.rgb(232, 236, 239));
 
+        banner = Ui.text(this, "", 15, true, Color.WHITE);
+        banner.setBackgroundColor(Color.rgb(198, 40, 40));
+        banner.setPadding(pad, pad, pad, pad);
+        banner.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams blp = Ui.fullWidth(this, 0);
+        blp.bottomMargin = Ui.dp(this, 12);
+        root.addView(banner, blp);
+
         image = new ImageView(this);
         image.setAdjustViewBounds(true);
         image.setBackgroundColor(Color.WHITE);
@@ -45,11 +55,11 @@ public class ReceiptActivity extends Activity {
         share.setOnClickListener(v -> shareJpeg());
         root.addView(share, Ui.fullWidth(this, 18));
 
-        Button gallery = Ui.button(this, "Enregistrer dans la Galerie", false);
+        gallery = Ui.button(this, "Enregistrer dans la Galerie", false);
         gallery.setOnClickListener(v -> saveGallery(true));
         root.addView(gallery, Ui.fullWidth(this, 10));
 
-        Button again = Ui.button(this, "Nouveau reçu", false);
+        again = Ui.button(this, "Nouveau reçu", false);
         again.setOnClickListener(v -> finish());
         root.addView(again, Ui.fullWidth(this, 10));
 
@@ -69,7 +79,18 @@ public class ReceiptActivity extends Activity {
             bitmap = (Bitmap) res[1];
             setTitle("Reçu N° " + receipt.number);
             image.setImageBitmap(bitmap);
-            if (isNew) {
+            if (receipt.isDeleted()) {
+                setTitle("Reçu supprimé N° " + receipt.number);
+                banner.setText("REÇU SUPPRIMÉ le " + Fmt.dateTime(receipt.deletedAt)
+                        + "\nMotif : " + receipt.deleteReason
+                        + "\nRetrait définitif possible à partir du "
+                        + Fmt.dateTime(Db.purgeAllowedFrom(receipt.deletedAt)) + ".");
+                banner.setVisibility(android.view.View.VISIBLE);
+                gallery.setVisibility(android.view.View.GONE);
+                again.setVisibility(android.view.View.GONE);
+            }
+            invalidateOptionsMenu();
+            if (isNew && !receipt.isDeleted()) {
                 Toast.makeText(this, "Reçu enregistré", Toast.LENGTH_SHORT).show();
                 // Copie automatique dans la Galerie (sauvegarde en photo)
                 saveGallery(false);
@@ -77,12 +98,16 @@ public class ReceiptActivity extends Activity {
         });
     }
 
-    private static final int MENU_EDIT = 1;
+    private static final int MENU_EDIT = 1, MENU_PURGE = 2;
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(Menu.NONE, MENU_EDIT, Menu.NONE, "Modifier ce reçu")
+        menu.add(Menu.NONE, MENU_EDIT, 1, "Modifier ce reçu")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        if (receipt != null && receipt.isDeleted()) {
+            menu.add(Menu.NONE, MENU_PURGE, 2, "Retirer définitivement…")
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
         return true;
     }
 
@@ -90,6 +115,10 @@ public class ReceiptActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
             finish();
+            return true;
+        }
+        if (item.getItemId() == MENU_PURGE && receipt != null) {
+            AdminDelete.purge(this, receipt, this::finish);
             return true;
         }
         if (item.getItemId() == MENU_EDIT) {

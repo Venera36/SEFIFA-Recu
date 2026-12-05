@@ -49,6 +49,8 @@ public final class PdfReports {
         for (Receipt r : list) total += r.total;
         d.bigTotal("TOTAL DE LA JOURNÉE", Fmt.money(total), list.size() + " reçu(s)");
 
+        deletedSection(d, Db.get(ctx).deletedForDay(day), "Reçus supprimés de cette journée (non comptés)");
+
         File f = new File(ShareProvider.dir(ctx), "Rapport_SEFIFA_" + day + ".pdf");
         d.save(f);
         return f;
@@ -139,12 +141,28 @@ public final class PdfReports {
             d.row(new String[]{"TOTAL", String.valueOf(list.size()), Fmt.kg(kg), Fmt.number(total)}, dw, dr, true, true);
         }
 
+        deletedSection(d, db.deletedForMonth(ym), "Reçus supprimés ce mois-ci (non comptés)");
+
         File f = new File(ShareProvider.dir(ctx), "Rapport_mensuel_SEFIFA_" + ym + ".pdf");
         d.save(f);
         return f;
     }
 
     // ---------------------------------------------------------------- Aides
+
+    private static void deletedSection(Doc d, List<Receipt> del, String title) {
+        if (del.isEmpty()) return;
+        d.space(14);
+        d.section(title);
+        float[] w = {0.20f, 0.36f, 0.18f, 0.26f};
+        boolean[] right = {false, false, true, false};
+        d.row(new String[]{"N° reçu", "Client", "Montant (CFA)", "Supprimé le"}, w, right, true, true);
+        for (Receipt r : del) {
+            d.row(new String[]{r.number, r.client, Fmt.number(r.total), Fmt.dateTime(r.deletedAt)},
+                    w, right, false, false);
+            d.wrapped("Motif : " + r.deleteReason);
+        }
+    }
 
     /** Par article : [quantité en grammes, montant CFA, nombre de reçus] */
     private static Map<String, long[]> byProduct(List<Receipt> list) {
@@ -307,6 +325,20 @@ public final class PdfReports {
             }
             c.drawLine(M, y + h, W - M, y + h, line);
             y += h;
+        }
+
+        /** Texte sur plusieurs lignes (retour à la ligne automatique). */
+        void wrapped(String s) {
+            TextPaint p = ReceiptRenderer.paint(9f, false, Color.rgb(160, 40, 40));
+            android.text.StaticLayout sl = android.text.StaticLayout.Builder
+                    .obtain(s, 0, s.length(), p, (int) (W - 2 * M - 16)).build();
+            ensure(sl.getHeight() + 8);
+            c.save();
+            c.translate(M + 8, y + 3);
+            sl.draw(c);
+            c.restore();
+            y += sl.getHeight() + 6;
+            c.drawLine(M, y, W - M, y, line);
         }
 
         void bigTotal(String label, String amount, String detail) {

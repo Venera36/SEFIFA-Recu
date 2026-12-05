@@ -9,12 +9,15 @@ import android.text.TextWatcher;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 /**
  * Suppression d'un reçu, réservée à l'administrateur.
  * Accessible uniquement depuis le menu ⋮ de l'écran principal :
- * 1) saisir le numéro du reçu, 2) vérifier, 3) taper SUPPRIMER.
+ * 1) saisir le numéro du reçu, 2) indiquer le motif, 3) taper SUPPRIMER.
+ * Le reçu est conservé dans « Reçus supprimés » ; retrait définitif possible après un an.
  */
 public final class AdminDelete {
     private AdminDelete() {}
@@ -40,6 +43,14 @@ public final class AdminDelete {
                                     .setMessage("Aucun reçu ne porte le numéro « " + n + " ».")
                                     .setPositiveButton("OK", null)
                                     .show();
+                        } else if (r.isDeleted()) {
+                            new AlertDialog.Builder(a)
+                                    .setTitle("Reçu déjà supprimé")
+                                    .setMessage("Le reçu N° " + r.number + " a déjà été supprimé le "
+                                            + Fmt.dateTime(r.deletedAt) + ".\n\nMotif : " + r.deleteReason
+                                            + "\n\nIl est consultable dans « Reçus supprimés ».")
+                                    .setPositiveButton("OK", null)
+                                    .show();
                         } else {
                             confirm(a, r, onDeleted);
                         }
@@ -56,18 +67,41 @@ public final class AdminDelete {
     }
 
     private static void confirm(Activity a, Receipt r, Runnable onDeleted) {
-        EditText input = field(a, WORD);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        EditText reason = field(a, "Motif de la suppression (obligatoire)");
+        reason.setSingleLine(false);
+        reason.setMinLines(2);
+        reason.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+
+        TextView warn = Ui.text(a, "⚠ Attention : le reçu supprimé sera conservé dans « Reçus supprimés » "
+                + "avec le motif indiqué ci-dessus. Il ne sera plus compté dans les totaux. "
+                + "Il ne pourra être retiré définitivement qu'après un délai d'un an.", 14, false,
+                Color.rgb(160, 60, 0));
+        warn.setPadding(0, Ui.dp(a, 12), 0, Ui.dp(a, 4));
+
+        TextView ask = Ui.text(a, "Pour confirmer, tapez " + WORD + " :", 14, true, Ui.DARK);
+        ask.setPadding(0, Ui.dp(a, 8), 0, 0);
+        EditText word = field(a, WORD);
+        word.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(a, 20);
+        box.setPadding(p, 0, p, 0);
+        box.addView(reason, Ui.fullWidth(a, 0));
+        box.addView(warn, Ui.fullWidth(a, 0));
+        box.addView(ask, Ui.fullWidth(a, 0));
+        box.addView(word, Ui.fullWidth(a, 0));
+        ScrollView sv = new ScrollView(a);
+        sv.addView(box);
 
         AlertDialog dlg = new AlertDialog.Builder(a)
                 .setTitle("Supprimer le reçu N° " + r.number + " ?")
                 .setMessage("Date : " + Fmt.dateTime(r.ts)
                         + "\nClient : " + r.client
                         + "\nArticle : " + r.product + " – " + Fmt.kg(r.qty) + " kg"
-                        + "\nTotal : " + Fmt.money(r.total)
-                        + "\n\nLe reçu sera définitivement retiré de l'historique et des rapports PDF."
-                        + "\n\nPour confirmer, tapez " + WORD + " :")
-                .setView(wrap(a, input))
+                        + "\nTotal : " + Fmt.money(r.total))
+                .setView(sv)
                 .setNegativeButton("Annuler", null)
                 .setPositiveButton("Supprimer", null)
                 .create();
@@ -75,7 +109,61 @@ public final class AdminDelete {
             Button ok = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
             ok.setTextColor(Color.rgb(198, 40, 40));
             ok.setEnabled(false);
-            input.addTextChangedListener(new TextWatcher() {
+            TextWatcher w = new TextWatcher() {
+                public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+                public void onTextChanged(CharSequence s, int x, int y, int z) {}
+                public void afterTextChanged(Editable e) {
+                    ok.setEnabled(cleanReason(reason) .length() >= 3
+                            && WORD.equals(word.getText().toString().trim().toUpperCase(Fmt.FR)));
+                }
+            };
+            reason.addTextChangedListener(w);
+            word.addTextChangedListener(w);
+            ok.setOnClickListener(v -> {
+                String motif = cleanReason(reason);
+                dlg.dismiss();
+                Ui.async(a, () -> Db.get(a).softDelete(r.id, motif), done -> {
+                    Toast.makeText(a, done ? "Reçu N° " + r.number + " supprimé (conservé dans « Reçus supprimés »)"
+                            : "Ce reçu était déjà supprimé", Toast.LENGTH_LONG).show();
+                    if (onDeleted != null) onDeleted.run();
+                });
+            });
+        });
+        dlg.show();
+    }
+
+    private static String cleanReason(EditText e) {
+        return e.getText().toString().trim().replaceAll("\\s+", " ");
+    }
+
+    /** Retrait définitif d'un reçu supprimé (seulement après un an). */
+    public static void purge(Activity a, Receipt r, Runnable onDone) {
+        long from = Db.purgeAllowedFrom(r.deletedAt);
+        if (System.currentTimeMillis() < from) {
+            new AlertDialog.Builder(a)
+                    .setTitle("Retrait impossible pour le moment")
+                    .setMessage("Ce reçu a été supprimé le " + Fmt.dateTime(r.deletedAt) + ".\n\n"
+                            + "Un reçu supprimé doit être conservé pendant un an. Il pourra être retiré "
+                            + "définitivement à partir du " + Fmt.dateTime(from) + ".")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        EditText word = field(a, WORD);
+        word.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        AlertDialog dlg = new AlertDialog.Builder(a)
+                .setTitle("Retirer définitivement le reçu N° " + r.number + " ?")
+                .setMessage("Supprimé le " + Fmt.dateTime(r.deletedAt) + "\nMotif : " + r.deleteReason
+                        + "\n\nCette action est irréversible. Pour confirmer, tapez " + WORD + " :")
+                .setView(wrap(a, word))
+                .setNegativeButton("Annuler", null)
+                .setPositiveButton("Retirer", null)
+                .create();
+        dlg.setOnShowListener(d -> {
+            Button ok = dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+            ok.setTextColor(Color.rgb(198, 40, 40));
+            ok.setEnabled(false);
+            word.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
                 public void onTextChanged(CharSequence s, int x, int y, int z) {}
                 public void afterTextChanged(Editable e) {
@@ -84,12 +172,10 @@ public final class AdminDelete {
             });
             ok.setOnClickListener(v -> {
                 dlg.dismiss();
-                Ui.async(a, () -> {
-                    Db.get(a).delete(r.id);
-                    return true;
-                }, done -> {
-                    Toast.makeText(a, "Reçu N° " + r.number + " supprimé", Toast.LENGTH_LONG).show();
-                    if (onDeleted != null) onDeleted.run();
+                Ui.async(a, () -> Db.get(a).purge(r.id), done -> {
+                    Toast.makeText(a, done ? "Reçu retiré définitivement" : "Retrait refusé",
+                            Toast.LENGTH_LONG).show();
+                    if (done && onDone != null) onDone.run();
                 });
             });
         });

@@ -25,7 +25,7 @@ public final class Files {
     public static final String GALLERY_FOLDER = "SEFIFA Reçus";
 
     public static String jpegName(Receipt r) {
-        return "Recu_SEFIFA_" + r.number + ".jpg";
+        return "Recu_SEFIFA_" + r.number + (r.isDeleted() ? "_ANNULE" : "") + ".jpg";
     }
 
     /** Écrit le reçu en JPEG dans le dossier de partage. */

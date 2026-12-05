@@ -12,6 +12,12 @@ public class Receipt {
     public long price;      // prix par kg en CFA
     public double qty;      // quantité en kg
     public long total;      // montant total en CFA
+    public long deletedAt;  // 0 = actif ; sinon date de suppression
+    public String deleteReason;
+
+    public boolean isDeleted() {
+        return deletedAt > 0;
+    }
 
     /** Texte encodé dans le QR code du reçu. */
     public String qrText() {
