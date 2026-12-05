@@ -25,12 +25,12 @@ public final class AdminDelete {
     private static final String WORD = "SUPPRIMER";
 
     public static void confirm(Activity a, Receipt r, Runnable onDeleted) {
-        int p = Ui.dp(a, 20);
+        int p = Ui.dp(a, 18);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(p, p, p, Ui.dp(a, 12));
+        box.setPadding(p, p, p, Ui.dp(a, 16));
 
-        TextView title = Ui.text(a, "Supprimer le reçu N° " + r.number + " ?", 19, true, Ui.DARK);
+        TextView title = Ui.text(a, "Supprimer le reçu N° " + r.number + " ?", 17, true, Ui.DARK);
         box.addView(title);
 
         TextView details = Ui.text(a, Fmt.dateTime(r.ts) + "\n" + r.client + " – " + r.product

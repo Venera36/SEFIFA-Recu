@@ -14,7 +14,7 @@ import android.widget.ScrollView;
 import android.widget.Toast;
 
 /** Affiche un reçu enregistré et permet de le partager en JPEG. */
-public class ReceiptActivity extends Activity {
+public class ReceiptActivity extends BaseActivity {
     public static final String EXTRA_ID = "id";
     public static final String EXTRA_NEW = "nouveau";
     private static final int REQ_STORAGE = 7;
@@ -31,13 +31,13 @@ public class ReceiptActivity extends Activity {
         setTitle("Reçu");
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
 
-        int pad = Ui.dp(this, 16);
+        int pad = Ui.dp(this, 12);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
         root.setBackgroundColor(Color.rgb(232, 236, 239));
 
-        banner = Ui.text(this, "", 15, true, Color.WHITE);
+        banner = Ui.text(this, "", 14, true, Color.WHITE);
         banner.setBackgroundColor(Color.rgb(198, 40, 40));
         banner.setPadding(pad, pad, pad, pad);
         banner.setVisibility(android.view.View.GONE);
@@ -53,15 +53,15 @@ public class ReceiptActivity extends Activity {
 
         Button share = Ui.button(this, "Partager le reçu (JPEG)", true);
         share.setOnClickListener(v -> shareJpeg());
-        root.addView(share, Ui.fullWidth(this, 18));
+        root.addView(share, Ui.fullWidth(this, 14));
 
         gallery = Ui.button(this, "Enregistrer dans la Galerie", false);
         gallery.setOnClickListener(v -> saveGallery(true));
-        root.addView(gallery, Ui.fullWidth(this, 10));
+        root.addView(gallery, Ui.fullWidth(this, 8));
 
         again = Ui.button(this, "Nouveau reçu", false);
         again.setOnClickListener(v -> finish());
-        root.addView(again, Ui.fullWidth(this, 10));
+        root.addView(again, Ui.fullWidth(this, 8));
 
         ScrollView sv = new ScrollView(this);
         sv.addView(root);

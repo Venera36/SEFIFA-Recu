@@ -43,8 +43,8 @@ public final class Ui {
     }
 
     public static TextView label(Context c, String s) {
-        TextView t = text(c, s, 14, true, GREY);
-        t.setPadding(0, dp(c, 14), 0, dp(c, 4));
+        TextView t = text(c, s, 13, true, GREY);
+        t.setPadding(0, dp(c, 10), 0, dp(c, 3));
         return t;
     }
 
@@ -53,7 +53,7 @@ public final class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextSize(16);
+        b.setTextSize(15);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(primary ? Color.WHITE : BRAND);
         GradientDrawable bg = new GradientDrawable();
@@ -64,7 +64,9 @@ public final class Ui {
             bg.setStroke(dp(c, 2), BRAND);
         }
         b.setBackground(bg);
-        b.setMinHeight(dp(c, 52));
+        b.setMinHeight(dp(c, 46));
+        b.setMinimumHeight(dp(c, 46));
+        b.setPadding(dp(c, 10), dp(c, 6), dp(c, 10), dp(c, 6));
         b.setStateListAnimator(null);
         return b;
     }
@@ -81,10 +83,10 @@ public final class Ui {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView t = text(c, "SEFIFA", 34, true, BRAND);
+        TextView t = text(c, "SEFIFA", 28, true, BRAND);
         t.setLetterSpacing(0.12f);
         t.setGravity(Gravity.CENTER);
-        TextView s = text(c, "Sêhomi Fish Farm", 14, false, GREY);
+        TextView s = text(c, "Sêhomi Fish Farm", 13, false, GREY);
         s.setGravity(Gravity.CENTER);
         l.addView(t);
         l.addView(s);

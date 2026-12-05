@@ -19,7 +19,7 @@ import java.util.List;
  * Registre des reçus supprimés (avec motif). Ce registre ne peut pas être vidé :
  * chaque reçu ne peut être retiré définitivement qu'un an après sa suppression.
  */
-public class DeletedActivity extends Activity {
+public class DeletedActivity extends BaseActivity {
 
     private final List<Receipt> items = new ArrayList<>();
     private Adapter adapter;

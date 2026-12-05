@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Historique des reçus, rapports PDF journaliers et mensuels. */
-public class HistoryActivity extends Activity {
+public class HistoryActivity extends BaseActivity {
 
     private final List<Object> items = new ArrayList<>(); // String (jour) ou Receipt
     private final java.util.Map<String, long[]> dayTotals = new java.util.HashMap<>();
@@ -34,7 +34,7 @@ public class HistoryActivity extends Activity {
         setTitle("Historique et rapports");
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
 
-        int pad = Ui.dp(this, 14);
+        int pad = Ui.dp(this, 12);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(247, 249, 250));
@@ -47,9 +47,9 @@ public class HistoryActivity extends Activity {
         daily.setOnClickListener(v -> pickDay());
         top.addView(daily, Ui.fullWidth(this, 0));
 
-        Button monthly = Ui.button(this, "Rapport mensuel avec comparaison (PDF)", true);
+        Button monthly = Ui.button(this, "Rapport mensuel + comparaison (PDF)", true);
         monthly.setOnClickListener(v -> pickMonth());
-        top.addView(monthly, Ui.fullWidth(this, 10));
+        top.addView(monthly, Ui.fullWidth(this, 8));
 
         TextView hint = Ui.text(this, "Touchez un reçu pour l'ouvrir. Touchez une date pour partager le PDF du jour.", 13, false, Ui.GREY);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);

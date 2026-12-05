@@ -21,7 +21,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** Écran principal : saisie d'un nouveau reçu. */
-public class MainActivity extends Activity {
+public class MainActivity extends BaseActivity {
 
     private EditText client, price, qty;
     private RadioGroup products;
@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         setTitle("Nouveau reçu");
 
-        int pad = Ui.dp(this, 18);
+        int pad = Ui.dp(this, 14);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
@@ -53,15 +53,15 @@ public class MainActivity extends Activity {
         // Article
         root.addView(Ui.label(this, "Article"));
         products = new RadioGroup(this);
-        products.setOrientation(RadioGroup.VERTICAL);
+        products.setOrientation(RadioGroup.HORIZONTAL);
         for (int i = 0; i < Products.LABELS.length; i++) {
             RadioButton rb = new RadioButton(this);
             rb.setId(1000 + i);
             rb.setText(Products.LABELS[i]);
-            rb.setTextSize(18);
+            rb.setTextSize(14);
             rb.setTextColor(Ui.DARK);
-            rb.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), 0, Ui.dp(this, 6));
-            products.addView(rb);
+            rb.setPadding(0, Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+            products.addView(rb, new RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         root.addView(products);
 
@@ -80,31 +80,31 @@ public class MainActivity extends Activity {
         root.addView(qty);
 
         // Total
-        total = Ui.text(this, "", 26, true, Ui.BRAND);
+        total = Ui.text(this, "", 22, true, Ui.BRAND);
         total.setGravity(Gravity.CENTER);
-        total.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
+        total.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         GradientDrawable tb = new GradientDrawable();
         tb.setColor(Color.rgb(226, 238, 243));
         tb.setCornerRadius(Ui.dp(this, 12));
         total.setBackground(tb);
-        root.addView(total, Ui.fullWidth(this, 18));
+        root.addView(total, Ui.fullWidth(this, 14));
 
         Button save = Ui.button(this, "Valider et enregistrer le reçu", true);
         save.setOnClickListener(v -> validate());
-        root.addView(save, Ui.fullWidth(this, 16));
+        root.addView(save, Ui.fullWidth(this, 12));
 
         // Journée
-        today = Ui.text(this, "", 15, false, Ui.GREY);
+        today = Ui.text(this, "", 14, false, Ui.GREY);
         today.setGravity(Gravity.CENTER);
-        root.addView(today, Ui.fullWidth(this, 26));
+        root.addView(today, Ui.fullWidth(this, 18));
 
         Button daily = Ui.button(this, "Partager le rapport du jour (PDF)", false);
         daily.setOnClickListener(v -> shareTodayPdf());
-        root.addView(daily, Ui.fullWidth(this, 10));
+        root.addView(daily, Ui.fullWidth(this, 8));
 
         Button history = Ui.button(this, "Historique et rapports mensuels", false);
         history.setOnClickListener(v -> startActivity(new Intent(this, HistoryActivity.class)));
-        root.addView(history, Ui.fullWidth(this, 10));
+        root.addView(history, Ui.fullWidth(this, 8));
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
     private EditText field(String hint) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setTextSize(20);
+        e.setTextSize(17);
         e.setSingleLine(true);
         e.setTextColor(Ui.DARK);
         GradientDrawable bg = new GradientDrawable();
@@ -172,7 +172,7 @@ public class MainActivity extends Activity {
         bg.setCornerRadius(Ui.dp(this, 10));
         bg.setStroke(Ui.dp(this, 1), Color.rgb(190, 198, 205));
         e.setBackground(bg);
-        int p = Ui.dp(this, 12);
+        int p = Ui.dp(this, 10);
         e.setPadding(p, p, p, p);
         return e;
     }
