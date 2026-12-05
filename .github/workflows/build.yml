@@ -1,4 +1,4 @@
-name: Construire l'APK signé
+name: Construire l'APK
 
 on:
   push:
@@ -21,50 +21,61 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Vérifier les secrets de signature
+      - name: Secrets de signature présents ?
+        id: sig
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Secrets manquants. Ajoutez KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS et KEY_PASSWORD dans Settings > Secrets and variables > Actions."
-            exit 1
-          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "signed=true" >> "$GITHUB_OUTPUT"; else echo "signed=false" >> "$GITHUB_OUTPUT"; fi
 
+      # ---------- Avec secrets : APK signé directement sur GitHub ----------
       - name: Décoder la clé de signature
+        if: steps.sig.outputs.signed == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sefifa-release.jks"
 
-      - name: Construire l'APK (release signé)
+      - name: Construire l'APK
         env:
-          SIGNING_STORE_FILE: ${{ runner.temp }}/sefifa-release.jks
+          SIGNING_STORE_FILE: ${{ steps.sig.outputs.signed == 'true' && format('{0}/sefifa-release.jks', runner.temp) || '' }}
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-
-      - name: Vérifier la signature
-        run: |
-          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          cp app/build/outputs/apk/release/app-release.apk "SEFIFA-Recu-v1.0.${{ github.run_number }}.apk"
-          "$APKSIGNER" verify --print-certs "SEFIFA-Recu-v1.0.${{ github.run_number }}.apk"
+          ls -la app/build/outputs/apk/release/
 
       - name: Supprimer la clé temporaire
         if: always()
         run: rm -f "$RUNNER_TEMP/sefifa-release.jks"
 
+      - name: Préparer les fichiers
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          mkdir -p out
+          if [ "${{ steps.sig.outputs.signed }}" = "true" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "out/SEFIFA-Recu-v1.0.${{ github.run_number }}.apk"
+            "${BT}apksigner" verify --print-certs out/*.apk
+          else
+            # APK non signé + outils officiels pour le signer hors de GitHub
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "out/SEFIFA-Recu-v1.0.${{ github.run_number }}-non-signe.apk"
+            cp "${BT}lib/apksigner.jar" out/apksigner.jar
+            cp "${BT}zipalign" out/zipalign
+            cp "${BT}"lib64/libc++.so out/ 2>/dev/null || true
+          fi
+          ls -la out
+
       - uses: actions/upload-artifact@v4
         with:
           name: SEFIFA-Recu-v1.0.${{ github.run_number }}
-          path: SEFIFA-Recu-v1.0.${{ github.run_number }}.apk
+          path: out/*
 
       - name: Publier une version (Releases)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: SEFIFA Reçu v1.0.${{ github.run_number }}
-          body: APK signé, prêt à installer sur Android 7.0 ou plus récent.
-          files: SEFIFA-Recu-v1.0.${{ github.run_number }}.apk
+          prerelease: ${{ steps.sig.outputs.signed != 'true' }}
+          body: ${{ steps.sig.outputs.signed == 'true' && 'APK signé, prêt à installer sur Android 7.0 ou plus récent.' || 'Construction non signée (à signer avec la clé SEFIFA).' }}
+          files: out/*
