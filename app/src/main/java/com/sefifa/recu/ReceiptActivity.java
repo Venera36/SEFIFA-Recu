@@ -98,12 +98,16 @@ public class ReceiptActivity extends Activity {
         });
     }
 
-    private static final int MENU_EDIT = 1, MENU_PURGE = 2;
+    private static final int MENU_EDIT = 1, MENU_PURGE = 2, MENU_DELETE = 3;
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(Menu.NONE, MENU_EDIT, 1, "Modifier ce reçu")
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        if (receipt != null && !receipt.isDeleted()) {
+            menu.add(Menu.NONE, MENU_DELETE, 3, "Supprimer ce reçu…")
+                    .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        }
         if (receipt != null && receipt.isDeleted()) {
             menu.add(Menu.NONE, MENU_PURGE, 2, "Retirer définitivement…")
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
@@ -115,6 +119,10 @@ public class ReceiptActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
             finish();
+            return true;
+        }
+        if (item.getItemId() == MENU_DELETE && receipt != null) {
+            AdminDelete.confirm(this, receipt, this::finish);
             return true;
         }
         if (item.getItemId() == MENU_PURGE && receipt != null) {

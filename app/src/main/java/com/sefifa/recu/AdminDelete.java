@@ -15,8 +15,8 @@ import android.widget.Toast;
 
 /**
  * Suppression d'un reçu, réservée à l'administrateur.
- * Accessible uniquement depuis le menu ⋮ de l'écran principal :
- * 1) saisir le numéro du reçu, 2) indiquer le motif, 3) taper SUPPRIMER.
+ * Depuis un reçu ouvert : menu ⋮ › « Supprimer ce reçu… » ›
+ * 1) indiquer le motif, 2) taper SUPPRIMER.
  * Le reçu est conservé dans « Reçus supprimés » ; retrait définitif possible après un an.
  */
 public final class AdminDelete {
@@ -24,49 +24,7 @@ public final class AdminDelete {
 
     private static final String WORD = "SUPPRIMER";
 
-    public static void start(Activity a, Runnable onDeleted) {
-        EditText input = field(a, "Ex. : 20261205-003");
-        input.setInputType(InputType.TYPE_CLASS_PHONE); // chiffres et tiret
-
-        new AlertDialog.Builder(a)
-                .setTitle("Supprimer un reçu (administrateur)")
-                .setMessage("Saisissez le numéro du reçu à supprimer.\n"
-                        + "Il figure en haut du reçu (REÇU N° …).")
-                .setView(wrap(a, input))
-                .setNegativeButton("Annuler", null)
-                .setPositiveButton("Rechercher", (d, w) -> {
-                    String n = normalize(input.getText().toString());
-                    Ui.async(a, () -> Db.get(a).byNumber(n), r -> {
-                        if (r == null) {
-                            new AlertDialog.Builder(a)
-                                    .setTitle("Reçu introuvable")
-                                    .setMessage("Aucun reçu ne porte le numéro « " + n + " ».")
-                                    .setPositiveButton("OK", null)
-                                    .show();
-                        } else if (r.isDeleted()) {
-                            new AlertDialog.Builder(a)
-                                    .setTitle("Reçu déjà supprimé")
-                                    .setMessage("Le reçu N° " + r.number + " a déjà été supprimé le "
-                                            + Fmt.dateTime(r.deletedAt) + ".\n\nMotif : " + r.deleteReason
-                                            + "\n\nIl est consultable dans « Reçus supprimés ».")
-                                    .setPositiveButton("OK", null)
-                                    .show();
-                        } else {
-                            confirm(a, r, onDeleted);
-                        }
-                    });
-                })
-                .show();
-    }
-
-    /** Accepte « 20261205-003 », « 20261205 003 » ou « 20261205003 ». */
-    static String normalize(String s) {
-        String digits = s.replaceAll("[^0-9]", "");
-        if (digits.length() > 8) return digits.substring(0, 8) + "-" + digits.substring(8);
-        return s.trim();
-    }
-
-    private static void confirm(Activity a, Receipt r, Runnable onDeleted) {
+    public static void confirm(Activity a, Receipt r, Runnable onDeleted) {
         EditText reason = field(a, "Motif de la suppression (obligatoire)");
         reason.setSingleLine(false);
         reason.setMinLines(2);
