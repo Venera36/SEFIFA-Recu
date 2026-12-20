@@ -255,7 +255,7 @@ public final class PdfReports {
     }
 
     /** Par article : [quantité en grammes, montant CFA, nombre de reçus, poissons] */
-    private static Map<String, long[]> byProduct(List<Receipt> list) {
+    static Map<String, long[]> byProduct(List<Receipt> list) {
         Map<String, long[]> m = new LinkedHashMap<>();
         for (String p : Products.LABELS) m.put(p, new long[4]);
         for (Receipt r : list) {

@@ -11,7 +11,7 @@ Application Android (en français) de reçus pour **SEFIFA – Sêhomi Fish Farm
 - Reçu avec **SEFIFA** en gros, *Sêhomi Fish Farm* en dessous, et un **QR code** en bas.
 - Partage du reçu en **JPEG** (WhatsApp, e-mail, Bluetooth…).
 - Chaque rapport PDF commence par une synthèse : **nombre de reçus, nombre de clients, kg vendus, poissons vendus, montant total**.
-- **Rapport du jour en PDF** : liste des reçus, totaux par article.
+- **Rapport du jour en photo (JPEG)** depuis l'écran principal (idéal pour WhatsApp) ; en PDF depuis l'historique.
 - **Rapport mensuel en PDF** : totaux par article, **comparaison avec le mois précédent**, graphique des 6 derniers mois, détail par jour.
 - **Rapport annuel en PDF** : totaux par article, comparaison avec l'année précédente, graphique par mois, détail par mois.
 - Un reçu enregistré ne peut pas être modifié (message : contacter l'administrateur).

@@ -107,7 +107,7 @@ public class MainActivity extends BaseActivity {
         today.setGravity(Gravity.CENTER);
         root.addView(today, Ui.fullWidth(this, 18));
 
-        Button daily = Ui.button(this, "Partager le rapport du jour (PDF)", false);
+        Button daily = Ui.button(this, "Partager le rapport du jour (photo)", false);
         daily.setOnClickListener(v -> shareTodayPdf());
         root.addView(daily, Ui.fullWidth(this, 8));
 
@@ -282,7 +282,7 @@ public class MainActivity extends BaseActivity {
 
     private void shareTodayPdf() {
         String day = Fmt.dayKey(System.currentTimeMillis());
-        Ui.async(this, () -> PdfReports.daily(this, day), f ->
-                Files.share(this, f, "application/pdf", "Rapport SEFIFA du " + Fmt.shortDay(day)));
+        Ui.async(this, () -> DailyImage.write(this, day), f ->
+                Files.share(this, f, "image/jpeg", "Rapport SEFIFA du " + Fmt.shortDay(day)));
     }
 }
